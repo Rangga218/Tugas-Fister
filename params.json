@@ -1,0 +1,45 @@
+{
+  "metadata": {
+    "motor_reference": "Maxon RE 25 (Part No. 118743, 12 V, 10 W)",
+    "notes": "Parameter dasar mengacu pada datasheet Maxon RE 25 118743; beban cakram ditambahkan untuk studi dinamika rotasi."
+  },
+  "motor": {
+    "Va_nom": 12.0,
+    "Ra": 2.18,
+    "La": 0.000238,
+    "Ke": 0.0235,
+    "Kt": 0.0235,
+    "J_rotor": 1.08e-06,
+    "B": 1.217e-06
+  },
+  "mechanical_disk_default": {
+    "mass_kg": 0.05,
+    "radius_m": 0.03
+  },
+  "simulation": {
+    "dt": 2e-05,
+    "t_end": 0.6,
+    "sample_stride": 25
+  },
+  "pwm": {
+    "Vs": 12.0,
+    "freq_hz": 1000.0,
+    "duty_cycles": [0.25, 0.5, 0.75, 1.0]
+  },
+  "sweeps": {
+    "voltages_V": [3.0, 6.0, 9.0, 12.0],
+    "load_torques_Nm": [0.0, 0.005, 0.01, 0.015],
+    "disk_masses_kg": [0.0, 0.03, 0.06, 0.12],
+    "disk_radius_m": 0.03
+  },
+  "instrumentation": {
+    "encoder_ppr": 200,
+    "quadrature_factor": 2,
+    "sample_window_s": 0.05,
+    "adc_bits": 10,
+    "v_ref": 5.0,
+    "divider_ratio": 3.0,
+    "tacho_gain_V_per_rad_s": 0.012,
+    "ra_uncertainty_ohm": 0.05
+  }
+}
