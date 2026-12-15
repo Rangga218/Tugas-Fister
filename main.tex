@@ -1,0 +1,452 @@
+\documentclass[conference,a4paper]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[indonesian]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{siunitx}
+\sisetup{output-decimal-marker={,}}
+\usepackage{microtype}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{hyperref}
+\hypersetup{hidelinks}
+
+\setlength{\parindent}{1em}
+\setlength{\parskip}{0pt}
+\newcommand{\rpm}{r/min}
+
+\title{Analisis Hubungan Kecepatan Sudut dan Tegangan Keluaran pada Motor DC}
+
+\author{
+\IEEEauthorblockN{Rangga Januar Aditya, Alviesha Mishbahreta Putri Amiko}
+\IEEEauthorblockA{Dosen Pengampu: Ahmad Radhy, S.Si., M.Si.\\
+Departemen Teknik Instrumentasi, Fakultas Vokasi\\
+Institut Teknologi Sepuluh Nopember \\}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Motor DC banyak dipakai karena kecepatan putarnya mudah diatur dengan mengubah tegangan masukan. Dalam pelajaran dinamika rotasi, penting untuk memahami bahwa tegangan sumber yang diberikan ke motor ($V_a$) tidak selalu sama dengan tegangan induksi di dalam motor (\textit{back-EMF}, $E_b$) maupun tegangan dari sensor tachogenerator. Laporan ini membahas hubungan kecepatan sudut dan tegangan pada motor DC \SI{12}{\volt} yang memutar sebuah cakram beban, disimulasikan dengan Python serta dirancang pengukurannya menggunakan Arduino dan \textit{rotary encoder}. Hasil simulasi menunjukkan bahwa $E_b$ naik berbanding lurus dengan kecepatan sudut poros, sedangkan tegangan terminal $V_a$ selalu lebih besar karena adanya rugi tegangan pada hambatan kumparan ($I_a R_a$). Saat beban torsi dinaikkan dari \SI{0}{} ke \SI{15}{\milli\newton\meter} pada tegangan \SI{12}{\volt}, kecepatan akhir turun dari \SI{508,20}{} menjadi \SI{449,27}{\radian\per\second}. Sebaliknya, menambah massa cakram (memperbesar momen inersia) hanya membuat motor lebih lambat mencapai kecepatan stabil (dari \SI{16,5}{\milli\second} menjadi \SI{846,5}{\milli\second}), tanpa mengubah kecepatan akhirnya.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Motor DC, dinamika rotasi, kecepatan sudut, back-EMF, PWM, rotary encoder, Arduino.
+\end{IEEEkeywords}
+
+\section{Pendahuluan}
+Motor arus searah (DC) mengubah energi listrik menjadi gerakan putar pada poros. Pengaturan kecepatannya tergolong mudah karena cukup menaikkan atau menurunkan tegangan yang masuk ke motor. Dalam konsep dinamika rotasi, putaran poros motor dipengaruhi oleh gaya putar (torsi), berat atau momen inersia benda yang diputar, dan gesekan \cite{radhy2026}.
+
+Saat melakukan percobaan motor DC, ada tiga jenis tegangan yang sering dianggap sama padahal berbeda:
+\begin{enumerate}
+\item \textbf{Tegangan terminal ($V_a$):} tegangan yang diberikan oleh catu daya atau rangkaian driver ke kaki motor.
+\item \textbf{Back-EMF ($E_b$):} tegangan lawan yang muncul sendiri di dalam lilitan motor saat porosnya berputar.
+\item \textbf{Tegangan tachogenerator ($V_{\text{tacho}}$):} tegangan dari generator kecil yang dipasang di poros motor sebagai sensor pembaca kecepatan.
+\end{enumerate}
+
+Laporan ini memodelkan motor DC \SI{12}{\volt} (mengacu pada spesifikasi Maxon RE 25 \cite{maxon_re25}) yang memutar sebuah cakram beban. Pembahasan difokuskan pada tiga hal sederhana: (1) bagaimana selisih antara $V_a$ dan $E_b$ saat tegangan dan beban berubah, (2) apa bedanya pengaruh beban torsi dan massa cakram terhadap putaran motor, serta (3) bagaimana cara Arduino dan \textit{rotary encoder} membaca kecepatan putar tersebut.
+
+\section{Tinjauan Pustaka}
+Laporan ini mengacu pada enam artikel jurnal yang membahas kendali PWM, pemodelan motor DC, dan sensor kecepatannya, sebagaimana dirangkum pada Tabel~\ref{tab:literatur}.
+
+\begin{table*}[t]
+\centering
+\caption{Ringkasan Enam Jurnal Referensi Pendukung}
+\label{tab:literatur}
+\begin{tabular}{p{3.1cm}p{2.9cm}p{4.3cm}p{4.3cm}}
+\toprule
+Peneliti & Topik Jurnal & Intisari / Kutipan Temuan & Kaitan dengan Studi Kasus \\
+\midrule
+Royan dan Luqman (2015) \cite{royan2015} & Pengendali motor DC dengan PWM & Sinyal PWM dari mikrokontroler melalui driver L293D efektif mengatur kecepatan putar motor pada \textit{laboratory shaker}. & Dasar pengaturan kecepatan motor dengan mengubah lebar pulsa tegangan. \\
+Bahri dan Nainggolan (2017) \cite{bahri2017} & Tachogenerator dari dinamo \textit{tape recorder} & Generator DC yang disambung ke poros motor menghasilkan tegangan sebanding RPM sebagai indikator putaran. & Menjelaskan beda tegangan sensor $V_{\text{tacho}}$ dan tegangan internal $E_b$. \\
+Fatimah \textit{et al.} (2021) \cite{fatimah2021} & Pemantauan dan kendali motor DC berbasis web & Tegangan, arus (sensor ACS712), dan kecepatan putar diukur bersamaan bersama kendali PWM NodeMCU. & Menunjukkan perlunya mengukur $V_a$, $I_a$, dan kecepatan sekaligus untuk menghitung $E_b$. \\
+Kurniawan \textit{et al.} (2022) \cite{kurniawan2022} & Pengatur kecepatan motor DC dengan Arduino Nano & Mengubah \textit{duty cycle} PWM akan mengubah tegangan rata-rata yang masuk ke motor sehingga RPM berubah dari lambat ke cepat. & Dasar pengaturan tegangan masukan melalui sinyal PWM Arduino. \\
+Firdaus \textit{et al.} (2023) \cite{firdaus2023} & Identifikasi sistem motor DC Arduino--MATLAB & Hubungan listrik jangkar dan torsi mekanik dapat dimodelkan secara matematis untuk menyimulasikan respons kecepatan motor. & Acuan penyusunan model simulasi hubungan tegangan dan kecepatan sudut. \\
+Saputra \textit{et al.} (2026) \cite{saputra2026} & Kontrol putaran motor DC dengan PID & \textit{Rotary encoder} membaca pulsa putaran sebagai umpan balik kecepatan (RPM) ke Arduino agar putaran tetap stabil. & Acuan pemilihan \textit{rotary encoder} untuk membaca kecepatan sudut pada Arduino. \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Dari keenam rujukan tersebut, pengaturan kecepatan motor DC umumnya memakai sinyal PWM agar tegangan rata-rata yang diterima motor dapat diatur secara halus \cite{royan2015,kurniawan2022}. Selain itu, tegangan, arus, dan kecepatan sebaiknya diukur bersamaan \cite{fatimah2021} menggunakan model elektromekanik sederhana \cite{firdaus2023}, dengan pilihan sensor kecepatan berupa \textit{rotary encoder} \cite{saputra2026} maupun tachogenerator \cite{bahri2017}.
+
+\section{Dasar Teori Dinamika Rotasi Motor DC}
+Gambaran sederhana sistem motor DC yang memutar cakram beban ditunjukkan pada Gambar~\ref{fig:skema_motor}. Di sisi listrik terdapat sumber tegangan $V_a$, hambatan kawat kumparan $R_a$, dan tegangan induksi $E_b$. Di sisi mekanik, poros motor memutar beban cakram sehingga ikut terukur oleh sensor kecepatan.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[>=Stealth, font=\scriptsize]
+  \draw (0,0) node[left] {$+$} to (0.65,0)
+        to (0.85,0.14) to (1.05,-0.14) to (1.25,0.14) to (1.45,-0.14) to (1.65,0)
+        node[midway,above=4pt] {$R_a$}
+        -- (2.75,0) -- (2.75,-0.45);
+  \draw (2.75,-0.85) circle (0.4cm) node {$E_b$};
+  \draw (2.75,-1.25) -- (2.75,-1.7) -- (0,-1.7) node[left] {$-$};
+  \node at (-0.25,-0.85) {$V_a$};
+  \draw[->] (0.15,0.22) -- (0.65,0.22) node[midway,above] {$I_a$};
+
+  \draw[thick, dashed] (3.2,-0.85) -- (4.0,-0.85);
+  \draw[thick] (4.0,-1.28) rectangle (5.2,-0.42);
+  \node[align=center] at (4.6,-0.85) {Rotor\\Motor};
+  \draw[thick] (5.2,-0.85) -- (5.95,-0.85);
+  \draw[fill=gray!15] (5.95,-1.42) rectangle (6.3,-0.28);
+  \node[above] at (6.12,-0.28) {Cakram};
+  \draw[->] (5.6,-0.6) arc (120:-120:0.17 and 0.3) node[below] {$\omega$};
+  \draw[thick] (6.3,-0.85) -- (6.85,-0.85);
+  \draw (6.85,-1.2) rectangle (8.05,-0.5);
+  \node[align=center] at (7.45,-0.85) {Sensor\\(Encoder)};
+\end{tikzpicture}
+\caption{Skema sederhana motor DC yang terhubung dengan cakram beban dan sensor kecepatan.}
+\label{fig:skema_motor}
+\end{figure}
+
+Analisis gerak putar motor DC cukup memakai empat rumus dasar berikut:
+
+\begin{enumerate}
+\item \textbf{Kecepatan sudut ($\omega$):} Data putaran dari sensor biasanya dalam satuan putaran per menit ($n$, RPM). Untuk perhitungan fisika, satuan tersebut diubah menjadi radian per sekon ($\si{\radian\per\second}$):
+\begin{equation}
+\omega = \frac{2\pi n}{60}.
+\label{eq:omega}
+\end{equation}
+
+\item \textbf{Hukum II Newton pada gerak rotasi:} Sama seperti benda lurus ($F = m a$), pada benda berputar percepatan sudut $\alpha$ bergantung pada torsi $\tau$ dan momen inersia $J$ \cite{radhy2026}:
+\begin{equation}
+\tau_{\text{total}} = J \alpha, \qquad J_{\text{cakram}} = \frac{1}{2} m r^2.
+\label{eq:rotasi}
+\end{equation}
+Makin berat massa cakram $m$ atau makin besar jari-jarinya $r$, makin besar momen inersia $J$ sehingga putaran motor makin lambat bertambah cepat saat baru dinyalakan.
+
+\item \textbf{Torsi listrik dan tegangan induksi (\textit{back-EMF}):} Arus $I_a$ menghasilkan torsi putar motor, dan putaran poros $\omega$ memunculkan tegangan balik $E_b$:
+\begin{equation}
+\tau_e = K_t I_a, \qquad E_b = K_e \omega,
+\label{eq:em}
+\end{equation}
+dengan $K_t$ dan $K_e$ adalah konstanta tetap milik motor. Artinya, makin cepat motor berputar, makin besar nilai $E_b$-nya.
+
+\item \textbf{Tegangan terminal vs \textit{back-EMF}:} Saat putaran motor sudah stabil, tegangan sumber $V_a$ terbagi untuk mengimbangi rugi tegangan di hambatan kumparan ($I_a R_a$) dan melawan $E_b$:
+\begin{equation}
+V_a = E_b + I_a R_a \quad \text{atau} \quad E_b = V_a - I_a R_a.
+\label{eq:teg}
+\end{equation}
+Rumus ini menunjukkan bahwa $V_a$ hanya hampir sama dengan $E_b$ apabila arusnya $I_a$ sangat kecil (saat motor berputar tanpa beban).
+\end{enumerate}
+
+Simulasi menggunakan data motor DC \SI{12}{\volt} Maxon RE 25 No.\ 118743 \cite{maxon_re25} dengan rincian nilai pada Tabel~\ref{tab:param}, ditambah cakram beban standar bermassa \SI{50}{\gram} dan jari-jari \SI{3}{\centi\meter} ($J_{\text{cakram}} = \SI{2,25e-5}{\kilogram\meter\squared}$).
+
+\begin{table}[t]
+\centering
+\caption{Data Parameter Motor DC Acuan (12 V)}
+\label{tab:param}
+\begin{tabular}{llcc}
+\toprule
+Besaran & Simbol & Nilai & Satuan \\
+\midrule
+Tegangan nominal & $V_{\text{nom}}$ & 12,0 & \si{\volt} \\
+Hambatan kumparan & $R_a$ & 2,18 & \si{\ohm} \\
+Konstanta motor & $K_e, K_t$ & 0,0235 & \si{\volt\second\per\radian} \\
+Inersia rotor motor & $J_{\text{rotor}}$ & \num{1,08e-6} & \si{\kilogram\meter\squared} \\
+Inersia cakram standar & $J_{\text{cakram}}$ & \num{2,25e-5} & \si{\kilogram\meter\squared} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Metode Simulasi dan Rancangan Alat}
+\subsection{Simulasi dengan Python}
+Program Python dijalankan untuk menghitung kenaikan arus dan kecepatan sudut motor sejak detik ke-$0$ sampai putarannya stabil, dengan selang hitungan sangat kecil ($0{,}02\text{ ms}$) agar hasilnya akurat. Tiga percobaan simulasi dilakukan secara bergantian:
+\begin{itemize}
+\item Mengubah tegangan masuk $V_a = 3, 6, 9, 12\text{ V}$ (tanpa beban dan dengan beban \SI{10}{\milli\newton\meter}).
+\item Mengubah torsi beban dari $0$ sampai \SI{15}{\milli\newton\meter} pada tegangan tetap \SI{12}{\volt}.
+\item Mengubah massa cakram dari \SI{0}{\gram} sampai \SI{120}{\gram} pada tegangan \SI{12}{\volt} dan beban \SI{5}{\milli\newton\meter}.
+\end{itemize}
+
+\subsection{Rancangan Pengukuran Arduino}
+Untuk pengambilan data langsung di laboratorium, rangkaian dirancang memakai Arduino Uno/Nano \cite{saputra2026,fatimah2021}:
+\begin{itemize}
+\item \textbf{Sensor kecepatan:} \textit{Rotary encoder} \SI{200}{PPR} dipasang ke pin \texttt{D2} dan dihitung pulsanya setiap \SI{50}{\milli\second} (menghasilkan ketelitian bacaan sebesar \SI{3,00}{\rpm} atau \SI{0,314}{\radian\per\second}).
+\item \textbf{Sensor tegangan dan arus:} Tegangan $V_a$ dibaca lewat pembagi tegangan di pin \texttt{A0}, dan arus $I_a$ dibaca memakai sensor ACS712 di pin \texttt{A1}.
+\item \textbf{Pengatur kecepatan:} Pin PWM \texttt{D9} mengatur persentase tegangan masuk (\textit{duty cycle}) ke driver motor \cite{kurniawan2022}.
+\end{itemize}
+Dari pengukuran berulang di tiap tingkat PWM, nilai $E_b$ dapat dihitung memakai Persamaan~\eqref{eq:teg}, sedangkan ketidakpastiannya dilihat dari variasi hasil pengukuran ulang alat.
+
+\section{Hasil Simulasi dan Pembahasan}
+
+\subsection{Perubahan Kecepatan dan Arus Saat Start}
+Gambar~\ref{fig:verifikasi} menunjukkan perilaku motor ketika baru diberi tegangan \SI{12}{\volt} tanpa beban. Kecepatan sudut $\omega$ naik perlahan dari nol hingga stabil di sekitar \SI{508,20}{\radian\per\second} (pada $t = \SI{0,6}{\second}$ nilainya mencapai \SI{507,42}{\radian\per\second}, cocok dengan hitungan rumus teori dengan selisih \SI{0,153}{\percent}).
+
+Di grafik bawah terlihat bahwa arus listrik melonjak besar sesaat saat motor baru menyala (mencapai \SI{5,458}{\ampere}). Mengapa demikian? Karena saat baru menyala poros masih diam sehingga tegangan lawan $E_b$ masih nol. Begitu rotor mulai berputar cepat, $E_b$ ikut membesar untuk menahan arus dari sumber, sehingga arus turun perlahan ke angka stabil yang sangat kecil (\SI{0,026}{\ampere}).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.96\columnwidth,
+  height=4.0cm,
+  xlabel={Waktu $t$ (\si{\second})},
+  ylabel={$\omega$ (\si{\radian\per\second})},
+  xmin=0, xmax=0.6, ymin=0, ymax=550,
+  grid=major,
+  legend pos=south east,
+  legend style={font=\scriptsize}
+]
+\addplot[blue!75!black, thick] table[x=t_s, y=omega_rk4_rad_s] {data/verifikasi_transien.dat};
+\addlegendentry{Hasil Simulasi Python}
+\addplot[orange!85!black, dashed, thick] table[x=t_s, y=omega_analitik1_rad_s] {data/verifikasi_transien.dat};
+\addlegendentry{Kurva Teori Dasar}
+\end{axis}
+\end{tikzpicture}
+
+\vspace{4pt}
+
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.96\columnwidth,
+  height=3.6cm,
+  xlabel={Waktu $t$ (\si{\second})},
+  ylabel={Arus $I_a$ (\si{\ampere})},
+  xmin=0, xmax=0.15, ymin=0, ymax=6.0,
+  grid=major,
+  legend pos=north east,
+  legend style={font=\scriptsize}
+]
+\addplot[teal!80!black, thick] table[x=t_s, y=Ia_rk4_A] {data/verifikasi_transien.dat};
+\addlegendentry{Arus Simulasi}
+\addplot[magenta!80!black, dashed, thick] table[x=t_s, y=Ia_analitik1_A] {data/verifikasi_transien.dat};
+\addlegendentry{Arus Tanpa Induktansi}
+\end{axis}
+\end{tikzpicture}
+\caption{Grafik kenaikan kecepatan sudut $\omega$ (atas) dan lonjakan arus saat start $I_a$ (bawah) pada $V_a = \SI{12}{\volt}$ tanpa beban.}
+\label{fig:verifikasi}
+\end{figure}
+
+\subsection{Mengapa Tegangan Terminal Tidak Sama dengan Back-EMF?}
+Gambar~\ref{fig:tegangan} dan Tabel~\ref{tab:tegangan} memperlihatkan hubungan antara tegangan masukan ($V_a$), back-EMF ($E_b$), dan kecepatan sudut saat putaran sudah stabil.
+
+Ketika motor berputar **tanpa beban**, arus listriknya kecil sekali sehingga rugi tegangan di kumparan ($I_a R_a$) hampir nol (\SI{0,014}{}--\SI{0,057}{\volt}). Akibatnya, garis $V_a$ dan $E_b$ terlihat hampir menempel. Sebaliknya, saat motor **diberi beban** \SI{10}{\milli\newton\meter}, motor membutuhkan tenaga putar lebih besar sehingga arus listrik naik menjadi sekitar \SI{0,44}{\ampere}. Arus yang besar ini menimbulkan rugi tegangan $I_a R_a$ hampir \SI{1}{\volt}, sehingga tegangan terminal $V_a$ harus lebih tinggi daripada $E_b$. Pada tegangan kecil $V_a = \SI{3}{\volt}$ berbeban, selisihnya bahkan mencapai \SI{31,3}{\percent}. Jadi, dalam pengukuran tidak boleh menganggap $V_a$ sama dengan $E_b$.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.96\columnwidth,
+  height=4.3cm,
+  xlabel={Kecepatan Sudut Stabil $\omega_{ss}$ (\si{\radian\per\second})},
+  ylabel={Tegangan (\si{\volt})},
+  xmin=50, xmax=540, ymin=0, ymax=13.5,
+  grid=major,
+  legend pos=north west,
+  legend style={font=\scriptsize}
+]
+\addplot[blue!75!black, mark=*, thick] table[x=omega_0_rad_s, y=Va_V] {data/karakteristik_va_eb_omega.dat};
+\addlegendentry{$V_a$ (tanpa beban)}
+\addplot[green!60!black, mark=square*, dashed, thick] table[x=omega_0_rad_s, y=Eb_0_V] {data/karakteristik_va_eb_omega.dat};
+\addlegendentry{$E_b$ (tanpa beban)}
+\addplot[red!75!black, mark=triangle*, thick] table[x=omega_load_rad_s, y=Va_V] {data/karakteristik_va_eb_omega.dat};
+\addlegendentry{$V_a$ (berbeban)}
+\addplot[orange!85!black, mark=diamond*, dotted, very thick] table[x=omega_load_rad_s, y=Eb_load_V] {data/karakteristik_va_eb_omega.dat};
+\addlegendentry{$E_b$ (berbeban)}
+\end{axis}
+\end{tikzpicture}
+
+\vspace{4pt}
+
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.96\columnwidth,
+  height=4.0cm,
+  xlabel={Waktu $t$ (\si{\second})},
+  ylabel={$\omega$ (\si{\radian\per\second})},
+  xmin=0, xmax=0.6, ymin=0, ymax=550,
+  grid=major,
+  legend pos=north west,
+  legend style={font=\scriptsize}
+]
+\addplot[gray!75!black, thick] table[x=t_s, y=omega_V3] {data/sweep_tegangan_transien.dat};
+\addlegendentry{$V_a = 3\text{ V}$}
+\addplot[green!60!black, thick] table[x=t_s, y=omega_V6] {data/sweep_tegangan_transien.dat};
+\addlegendentry{$V_a = 6\text{ V}$}
+\addplot[orange!85!black, thick] table[x=t_s, y=omega_V9] {data/sweep_tegangan_transien.dat};
+\addlegendentry{$V_a = 9\text{ V}$}
+\addplot[blue!75!black, thick] table[x=t_s, y=omega_V12] {data/sweep_tegangan_transien.dat};
+\addlegendentry{$V_a = 12\text{ V}$}
+\end{axis}
+\end{tikzpicture}
+\caption{Perbandingan $V_a$ dan $E_b$ terhadap kecepatan sudut (atas) serta laju putaran pada variasi tegangan masukan (bawah).}
+\label{fig:tegangan}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Perbandingan Kecepatan, $E_b$, dan Rugi Tegangan $I_a R_a$}
+\label{tab:tegangan}
+\begin{tabular}{c|ccc|ccc}
+\toprule
+$V_a$ & \multicolumn{3}{c|}{Tanpa beban} & \multicolumn{3}{c}{Berbeban (\SI{10}{\milli\newton\meter})} \\
+(\si{\volt}) & $\omega$ (\si{\radian\per\second}) & $E_b$ (\si{\volt}) & $I_a R_a$ (\si{\volt}) & $\omega$ (\si{\radian\per\second}) & $E_b$ (\si{\volt}) & $I_a R_a$ (\si{\volt}) \\
+\midrule
+3,0 & 127,05 & 2,986 & 0,014 & 87,76  & 2,062 & 0,938 \\
+6,0 & 254,10 & 5,971 & 0,029 & 214,81 & 5,048 & 0,952 \\
+9,0 & 381,15 & 8,957 & 0,043 & 341,86 & 8,034 & 0,966 \\
+12,0 & 508,20 & 11,943 & 0,057 & 468,91 & 11,019 & 0,981 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Beda Pengaruh Torsi Beban dan Massa Cakram}
+Gambar~\ref{fig:beban_inersia} menjelaskan dua hal penting dalam dinamika rotasi motor:
+\begin{itemize}
+\item \textbf{Jika torsi beban ditambah (grafik atas dan Tabel~\ref{tab:beban}):} Motor harus terus melawan gaya hambat tersebut, sehingga kecepatan putar akhirnya **turun** (dari \SI{508,20}{} menjadi \SI{449,27}{\radian\per\second}) dan arus yang ditarik **naik** (dari \SI{0,026}{} ke \SI{0,662}{\ampere}).
+\item \textbf{Jika massa cakram ditambah (grafik bawah dan Tabel~\ref{tab:inersia}):} Momen inersia $J$ menjadi lebih besar, sehingga motor terasa lebih berat saat mulai berputar dan membutuhkan waktu lebih lama untuk stabil (naik dari \SI{16,5}{\milli\second} menjadi \SI{846,5}{\milli\second}). Namun begitu sudah berputar lancar, kecepatan akhirnya **tetap sama** (\SI{488,55}{\radian\per\second}).
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.96\columnwidth,
+  height=4.0cm,
+  xlabel={Waktu $t$ (\si{\second})},
+  ylabel={$\omega$ (\si{\radian\per\second})},
+  xmin=0, xmax=0.6, ymin=0, ymax=540,
+  grid=major,
+  legend pos=south east,
+  legend style={font=\scriptsize}
+]
+\addplot[blue!75!black, thick] table[x=t_s, y=omega_TL0mNm] {data/sweep_beban_transien.dat};
+\addlegendentry{Beban $0\text{ mN}\cdot\text{m}$}
+\addplot[green!60!black, thick] table[x=t_s, y=omega_TL5mNm] {data/sweep_beban_transien.dat};
+\addlegendentry{Beban $5\text{ mN}\cdot\text{m}$}
+\addplot[orange!85!black, thick] table[x=t_s, y=omega_TL10mNm] {data/sweep_beban_transien.dat};
+\addlegendentry{Beban $10\text{ mN}\cdot\text{m}$}
+\addplot[red!75!black, thick] table[x=t_s, y=omega_TL15mNm] {data/sweep_beban_transien.dat};
+\addlegendentry{Beban $15\text{ mN}\cdot\text{m}$}
+\end{axis}
+\end{tikzpicture}
+
+\vspace{4pt}
+
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.96\columnwidth,
+  height=4.0cm,
+  xlabel={Waktu $t$ (\si{\second})},
+  ylabel={$\omega$ (\si{\radian\per\second})},
+  xmin=0, xmax=1.0, ymin=0, ymax=530,
+  grid=major,
+  legend pos=south east,
+  legend style={font=\scriptsize}
+]
+\addplot[blue!75!black, thick] table[x=t_s, y=omega_m0g] {data/sweep_inersia_transien.dat};
+\addlegendentry{Cakram $0\text{ g}$}
+\addplot[green!60!black, thick] table[x=t_s, y=omega_m30g] {data/sweep_inersia_transien.dat};
+\addlegendentry{Cakram $30\text{ g}$}
+\addplot[orange!85!black, thick] table[x=t_s, y=omega_m60g] {data/sweep_inersia_transien.dat};
+\addlegendentry{Cakram $60\text{ g}$}
+\addplot[red!75!black, thick] table[x=t_s, y=omega_m120g] {data/sweep_inersia_transien.dat};
+\addlegendentry{Cakram $120\text{ g}$}
+\end{axis}
+\end{tikzpicture}
+\caption{Pengaruh penambahan torsi beban (atas) dan penambahan massa cakram (bawah) terhadap kecepatan sudut pada $V_a = \SI{12}{\volt}$.}
+\label{fig:beban_inersia}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Hasil Perubahan Torsi Beban pada $V_a = \SI{12}{\volt}$}
+\label{tab:beban}
+\begin{tabular}{ccccc}
+\toprule
+Beban (\si{\milli\newton\meter}) & $\omega$ akhir (\si{\radian\per\second}) & Arus $I_a$ (\si{\ampere}) & $E_b$ (\si{\volt}) & $I_a R_a$ (\si{\volt}) \\
+\midrule
+0,0  & 508,20 & 0,026 & 11,943 & 0,057 \\
+5,0  & 488,55 & 0,238 & 11,481 & 0,519 \\
+10,0 & 468,91 & 0,450 & 11,019 & 0,981 \\
+15,0 & 449,27 & 0,662 & 10,558 & 1,442 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Pengaruh Massa Cakram terhadap Lama Waktu Start ($V_a = \SI{12}{\volt}$)}
+\label{tab:inersia}
+\begin{tabular}{cccc}
+\toprule
+Massa (\si{\gram}) & Inersia $J$ (\si{\micro\kilogram\meter\squared}) & Waktu Stabil (\si{\milli\second}) & $\omega$ akhir (\si{\radian\per\second}) \\
+\midrule
+0   & 1,08  & 16,5  & 488,55 \\
+30  & 14,58 & 224,0 & 488,55 \\
+60  & 28,08 & 431,5 & 488,55 \\
+120 & 55,08 & 846,5 & 488,55 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Pembacaan Sensor dan Pengaruh PWM}
+Gambar~\ref{fig:sensor} menunjukkan hasil simulasi sensor kecepatan. Pada grafik atas, bacaan \textit{rotary encoder} Arduino tampak berbentuk tangga kecil karena sensor hanya menghitung jumlah pulsa setiap \SI{50}{\milli\second} (kelipatan \SI{3,00}{\rpm}). Pada grafik bawah, terlihat bahwa garis tegangan tachogenerator memiliki kemiringan yang berbeda dengan garis $E_b$ motor, sehingga jika memakai tachogenerator harus dikalibrasi dahulu terhadap tachometer atau encoder \cite{bahri2017}.
+
+Simulasi sinyal PWM \SI{1}{\kilo\hertz} untuk \textit{duty cycle} \SI{25}{\percent}, \SI{50}{\percent}, \SI{75}{\percent}, dan \SI{100}{\percent} menghasilkan kecepatan rata-rata \SI{126,90}{}, \SI{253,89}{}, \SI{381,05}{}, dan \SI{508,16}{\radian\per\second}, yang sesuai dengan kenaikan tegangan rata-ratanya \cite{kurniawan2022}. Perlu dicatat bahwa hasil pada laporan ini adalah simulasi ideal; pada percobaan langsung di lab nanti, rugi tegangan pada driver motor (sekitar \SI{1,5}{\volt} pada L298N) serta kenaikan panas kumparan dapat membuat kecepatan aktual sedikit lebih rendah daripada simulasi.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.96\columnwidth,
+  height=4.0cm,
+  xlabel={Waktu $t$ (\si{\second})},
+  ylabel={$\omega$ (\si{\radian\per\second})},
+  xmin=0, xmax=0.6, ymin=0, ymax=550,
+  grid=major,
+  legend pos=south east,
+  legend style={font=\scriptsize}
+]
+\addplot[blue!75!black, thick] table[x=t_s, y=omega_rk4_rad_s] {data/verifikasi_transien.dat};
+\addlegendentry{Kecepatan Sebenarnya}
+\addplot[orange!85!black, const plot, thick] table[x=t_s, y=omega_encoder_rad_s] {data/simulasi_encoder_kuantisasi.dat};
+\addlegendentry{Bacaan Encoder Arduino}
+\end{axis}
+\end{tikzpicture}
+
+\vspace{4pt}
+
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.96\columnwidth,
+  height=3.8cm,
+  xlabel={Kecepatan Sudut $\omega$ (\si{\radian\per\second})},
+  ylabel={Tegangan (\si{\volt})},
+  xmin=0, xmax=525, ymin=0, ymax=13,
+  grid=major,
+  legend pos=north west,
+  legend style={font=\scriptsize}
+]
+\addplot[blue!75!black, mark=*, thick] table[x=omega_rad_s, y=Eb_motor_V] {data/perbandingan_eb_tacho.dat};
+\addlegendentry{Back-EMF Motor $E_b$}
+\addplot[teal!80!black, mark=square*, thick] table[x=omega_rad_s, y=V_tachogenerator_V] {data/perbandingan_eb_tacho.dat};
+\addlegendentry{Tegangan Tachogenerator}
+\end{axis}
+\end{tikzpicture}
+\caption{Simulasi bacaan bertangga \textit{rotary encoder} Arduino (atas) dan perbandingan garis $E_b$ motor vs tegangan tachogenerator (bawah).}
+\label{fig:sensor}
+\end{figure}
+
+\section{Kesimpulan dan Saran}
+Dari pemodelan dinamika rotasi dan simulasi motor DC \SI{12}{\volt}, dapat disimpulkan:
+\begin{enumerate}
+\item Tegangan induksi $E_b$ berbanding lurus dengan kecepatan sudut $\omega$, sedangkan tegangan terminal $V_a$ selalu lebih besar karena adanya rugi tegangan $I_a R_a$ (mencapai \SI{1,442}{\volt} pada beban \SI{15}{\milli\newton\meter}).
+\item Penambahan torsi beban menurunkan kecepatan akhir dan menaikkan arus, sedangkan penambahan massa cakram hanya memperlama waktu motor mencapai kecepatan stabil (dari \SI{16,5}{\milli\second} menjadi \SI{846,5}{\milli\second}) tanpa mengubah kecepatan akhirnya.
+\item Pembacaan kecepatan dengan \textit{rotary encoder} menghasilkan grafik bertangga tiap kelipatan \SI{3,00}{\rpm}, sedangkan tegangan tachogenerator harus dikalibrasi terpisah karena nilainya berbeda dari $E_b$ motor.
+\end{enumerate}
+
+Untuk pengujian langsung di laboratorium, disarankan mengukur hambatan kumparan $R_a$ motor sebelum pengambilan data, menggunakan driver MOSFET agar rugi tegangannya kecil, dan mengolah data CSV dari Arduino memakai skrip \texttt{analyze\_experiment.py}.
+
+\bibliographystyle{IEEEtran}
+\bibliography{referensi}
+
+\end{document}
