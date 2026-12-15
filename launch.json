@@ -1,0 +1,22 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Jalankan Simulasi Motor DC",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/run_simulation.py",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "Analisis CSV Contoh Arduino",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/analyze_experiment.py",
+      "args": ["--csv", "data/contoh_data_arduino.csv"],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}"
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "1. Jalankan Simulasi Python",
+      "type": "shell",
+      "command": "python3.15",
+      "args": ["src/run_simulation.py"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "2. Generate Grafik Gnuplot",
+      "type": "shell",
+      "command": "gnuplot",
+      "args": ["plots/plot_all.gp"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "3. Compile LaTeX (pdflatex + bibtex)",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "pdflatex -interaction=nonstopmode main.tex; if ($LASTEXITCODE -eq 0) { bibtex main; pdflatex -interaction=nonstopmode main.tex; pdflatex -interaction=nonstopmode main.tex }"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/latex"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "4. Jalankan Semua (Python -> LaTeX)",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "1. Jalankan Simulasi Python",
+        "3. Compile LaTeX (pdflatex + bibtex)"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "5. Analisis Data Eksperimen CSV (Contoh)",
+      "type": "shell",
+      "command": "python3.15",
+      "args": [
+        "src/analyze_experiment.py",
+        "--csv",
+        "data/contoh_data_arduino.csv"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    }
+  ]
+}
